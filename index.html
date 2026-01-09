@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+
+  <head>
+    <meta charset="UTF-8">
+    <title>Untitled</title>
+    <link rel="stylesheet" href="./style.css">
+
+  </head>
+    
+  <body>
+  <!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <title>萬壑松風：李唐的墨色冒險</title>
+    <style>
+        body { margin: 0; overflow: hidden; background: #e8dcc4; font-family: "Microsoft JhengHei", sans-serif; }
+        canvas { display: block; background: linear-gradient(to bottom, #d4c3a3, #e8dcc4); }
+        #ui { position: absolute; top: 10px; left: 10px; color: #3e2723; font-size: 20px; font-weight: bold; pointer-events: none; }
+        #instructions { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; color: #3e2723; background: rgba(255,255,255,0.7); padding: 20px; border: 2px solid #3e2723; }
+    </style>
+</head>
+<body>
+    <div id="ui">
+        年代：北宋 宣和六年 (1124) | 分數 (墨寶)：<span id="score">0</span><br>
+        意境：萬壑松風 - 斧劈皴法
+    </div>
+    <div id="instructions" id="startScreen">
+        <h1>萬壑松風：李唐的墨色冒險</h1>
+        <p>李唐（約1049-1130）以斧劈皴聞名於世</p>
+        <p><b>操作：空白鍵 (Space) 跳躍</b></p>
+        <p>跳過幽谷，收集宣和印章，體驗山水氣勢</p>
+        <button onclick="startGame()">開始進入畫境</button>
+    </div>
+    <canvas id="gameCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let score = 0;
+let gameActive = false;
+let gameSpeed = 5;
+
+// 玩家（李唐/墨點化身）
+const player = {
+    x: 100,
+    y: canvas.height - 150,
+    w: 40,
+    h: 40,
+    dy: 0,
+    jumpForce: 15,
+    gravity: 0.8,
+    grounded: false
+};
+
+// 地形與障礙物 (斧劈皴風格)
+let platforms = [];
+let seals = [];
+
+function createPlatform(x) {
+    const width = 200 + Math.random() * 300;
+    const height = 150 + Math.random() * 100;
+    platforms.push({ x: x, y: canvas.height - height, w: width, h: height });
+}
+
+function createSeal(x) {
+    seals.push({ x: x, y: canvas.height - 300 - Math.random() * 100, w: 30, h: 30, collected: false });
+}
+
+// 初始化場景
+for(let i=0; i<5; i++) {
+    createPlatform(i * 400);
+}
+
+function drawPlayer() {
+    ctx.fillStyle = "#1a1a1a"; // 墨黑色
+    ctx.fillRect(player.x, player.y, player.w, player.h);
+    // 簡單的裝飾：像是一個小文人
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(player.x + 25, player.y + 10, 10, 10);
+}
+
+function drawPlatforms() {
+    platforms.forEach(p => {
+        // 畫出山體
+        ctx.fillStyle = "#4a5d4e"; // 青綠色調
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+        ctx.lineTo(p.x + p.w, p.y);
+        ctx.lineTo(p.x + p.w + 20, canvas.height);
+        ctx.lineTo(p.x - 20, canvas.height);
+        ctx.fill();
+
+        // 斧劈皴纹理 (銳利的線條)
+        ctx.strokeStyle = "#2f3e33";
+        ctx.lineWidth = 2;
+        for(let i=0; i<p.w; i+=30) {
+            ctx.beginPath();
+            ctx.moveTo(p.x + i, p.y);
+            ctx.lineTo(p.x + i - 15, p.y + 40);
+            ctx.stroke();
+        }
+
+        // 山頂的松針效果 (深青綠)
+        ctx.fillStyle = "#1a2e1f";
+        for(let i=0; i<p.w; i+=40) {
+            ctx.beginPath();
+            ctx.arc(p.x + i, p.y, 15, 0, Math.PI, true);
+            ctx.fill();
+        }
+    });
+}
+
+function drawSeals() {
+    seals.forEach(s => {
+        if (!s.collected) {
+            ctx.fillStyle = "#b71c1c"; // 硃砂紅印章
+            ctx.fillRect(s.x, s.y, s.w, s.h);
+            ctx.strokeStyle = "#fff";
+            ctx.strokeRect(s.x + 5, s.y + 5, s.w - 10, s.h - 10);
+        }
+    });
+}
+
+function update() {
+    if (!gameActive) return;
+
+    // 重力邏輯
+    player.dy += player.gravity;
+    player.y += player.dy;
+    player.grounded = false;
+
+    // 碰撞檢測
+    platforms.forEach(p => {
+        if (player.x < p.x + p.w && player.x + player.w > p.x &&
+            player.y + player.h > p.y && player.y + player.h < p.y + 50) {
+            player.y = p.y - player.h;
+            player.dy = 0;
+            player.grounded = true;
+        }
+        
+        // 移動平台 (捲軸運動)
+        p.x -= gameSpeed;
+    });
+
+    // 印章收集
+    seals.forEach(s => {
+        s.x -= gameSpeed;
+        if (!s.collected && player.x < s.x + s.w && player.x + player.w > s.x &&
+            player.y < s.y + s.h && player.y + player.h > s.y) {
+            s.collected = true;
+            score += 112; // 以1124年份為靈感
+            scoreEl.innerText = score;
+        }
+    });
+
+    // 生成新平台
+    if (platforms[0].x + platforms[0].w < 0) {
+        platforms.shift();
+        const lastP = platforms[platforms.length - 1];
+        createPlatform(lastP.x + 350 + Math.random() * 100);
+        if(Math.random() > 0.5) createSeal(lastP.x + 500);
+    }
+
+    // 掉落死亡
+    if (player.y > canvas.height) {
+        gameOver();
+    }
+}
+
+function drawBackground() {
+    // 遠山 (深遠法)
+    ctx.fillStyle = "#9e9481";
+    ctx.beginPath();
+    ctx.moveTo(0, canvas.height * 0.7);
+    ctx.lineTo(canvas.width * 0.3, canvas.height * 0.2);
+    ctx.lineTo(canvas.width * 0.6, canvas.height * 0.7);
+    ctx.fill();
+}
+
+function loop() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBackground();
+    drawPlatforms();
+    drawSeals();
+    drawPlayer();
+    update();
+    requestAnimationFrame(loop);
+}
+
+function startGame() {
+    document.getElementById('instructions').style.display = 'none';
+    gameActive = true;
+    score = 0;
+    scoreEl.innerText = score;
+    player.y = canvas.height - 150;
+    player.dy = 0;
+}
+
+function gameOver() {
+    gameActive = false;
+    document.getElementById('instructions').style.display = 'block';
+    document.getElementById('instructions').innerHTML = `
+        <h1>墜入深谷</h1>
+        <p>李唐的筆力強勁，但山勢過於險峻...</p>
+        <p>最終得分：${score}</p>
+        <button onclick="location.reload()">重新提筆繪製</button>
+    `;
+}
+
+window.addEventListener('keydown', (e) => {
+    if (e.code === 'Space' && player.grounded) {
+        player.dy = -player.jumpForce;
+        player.grounded = false;
+    }
+});
+
+loop();
+</script>
+</body>
+</html>
+    <script  src="./script.js"></script>
+
+  </body>
+  
+</html>
